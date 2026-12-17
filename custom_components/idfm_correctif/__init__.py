@@ -4,9 +4,11 @@ Corrige idfm-api 1.3.1 (utilisee par l'integration idfm) : dans une gare de depa
 (Paris Gare de Lyon, Melun...), l'API PRIM renvoie ExpectedArrivalTime = "" et la
 bibliotheque plante ("time data '' does not match format"). Ce module retire les
 horaires vides avant lecture, prend l'heure de depart a la place, et ignore un statut
-inconnu. Aucune autre modification. A supprimer quand idfm-api sera corrige.
+inconnu. Desactive aussi la pause de nuit (1h30-5h30) de l'integration idfm. A supprimer quand idfm-api sera corrige.
 """
+import importlib
 import logging
+from datetime import datetime
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -69,6 +71,30 @@ def _patch() -> bool:
     return True
 
 
+class _NoNightPause(datetime):
+    """L'integration idfm ne lit pas l'API des trains entre 1h30 et 5h30 (datetime.now()
+    sans fuseau, donc heure du serveur). Ici, now() sans fuseau renvoie midi le meme jour :
+    la pause ne s'applique plus. utcnow() et now(tz) restent exacts."""
+
+    @classmethod
+    def now(cls, tz=None):
+        if tz is not None:
+            return datetime.now(tz)
+        return datetime.now().replace(hour=12, minute=0)
+
+
+def _patch_night() -> bool:
+    try:
+        mod = importlib.import_module("custom_components.idfm")
+    except ImportError:
+        _LOGGER.warning("integration idfm introuvable, pause de nuit conservee")
+        return False
+    if getattr(mod, "datetime", None) is not _NoNightPause:
+        mod.datetime = _NoNightPause
+        _LOGGER.info("Pause de nuit de l'integration idfm desactivee")
+    return True
+
+
 _patch()
 
 
@@ -79,6 +105,7 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _patch()
+    await hass.async_add_executor_job(_patch_night)
     return True
 
 
