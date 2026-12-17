@@ -1,0 +1,1 @@
+{"config": {"step": {"user": {"title": "Correctif IDFM terminus", "description": "Corrige l'erreur de l'integration Ile de france Mobilite sur les gares terminus (Paris Gare de Lyon, Melun...). Rien a regler."}}, "abort": {"single_instance_allowed": "Deja installe."}}}
